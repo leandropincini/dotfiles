@@ -16,6 +16,8 @@ rcup -t macos \
      -x .git \
      -x .gitconfig \
      -x .editorconfig \
+     -x ./.claude/settings.json \
+     -x ./CLAUDE.md \
      -B tinydancer -q
 
 if [ -f ~/.config/zsh/.zshrc ]; then

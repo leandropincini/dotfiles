@@ -157,7 +157,7 @@ brew install \
   # font-iosevka-term-nerd-font \
   font-jetbrains-mono \
   font-jetbrains-mono-nerd-font \
-  alacritty \
+  # alacritty \
   ghostty \
   starship
 ```
@@ -246,12 +246,12 @@ brew install mise
 
 Install java using mise:
 ```bash
-mise use -g java@temurin-26.0.2+101
+mise use -g java@temurin-27.0.1+0
 ```
 
 ### Go lang
 ```bash
-mise use -g go@1.27.1 &&
+mise use -g go@1.27.4 &&
 brew install protobuf grpcurl grpcui &&
 cd ~ &&
 go-setup-dev-env
@@ -267,8 +267,62 @@ Open your vscode and type Cmd + Shift + P
 
 Select and install everything.
 
+### Node
+Needed by the caveman/ponytail Claude Code hooks:
+```bash
+mise use -g node@lts
+```
+
 ### Setup ~/.zshrc
 ```bash
 # mise
 eval "$(mise activate zsh)"
+```
+
+## Claude Code
+
+### Install
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+# ~/.local/bin must be on PATH (already in zshrc)
+```
+
+### Token savers
+```bash
+brew install hypabolic/tap/hypa &&
+hypa init --global --agent claude --dry-run &&
+hypa doctor
+# settings.json/CLAUDE.md from the dotfiles already hold the hypa hook and block;
+# run `hypa init` without --dry-run only if the dry run shows the hook (settings.json)
+# missing. It always reports the CLAUDE.md block as "✓", and a real run duplicates
+# its <!-- hypa --> markers in the tracked CLAUDE.md (fix by hand, check git diff).
+```
+
+### Plugins
+Re-adding a marketplace that the tracked `settings.json` already declares is safe: it prints
+`already on disk` and exits 0.
+```bash
+claude plugin marketplace add JuliusBrussee/caveman &&
+claude plugin marketplace add DietrichGebert/ponytail &&
+claude plugin marketplace add mattpocock/skills &&
+claude plugin marketplace add google/elephant-goldfish-model &&
+claude plugin install caveman@caveman &&
+claude plugin install ponytail@ponytail &&
+claude plugin install mattpocock-skills@mattpocock &&
+claude plugin install egm@egm
+```
+
+### Config
+`~/.claude/settings.json`, `~/.claude/CLAUDE.md`, `~/.claude/statusline.sh` and `~/.hypa/config.json` come from
+`tag-global/` and are linked by `./install-macos.sh` (see the [Dotfiles](#dotfiles) section).
+To track a new file: `mkrc -t global <file>`.
+
+### Statusline (caveman + ponytail badges)
+Nothing to do. The tracked `settings.json` runs `bash ~/.claude/statusline.sh` (also tracked),
+which runs both badge scripts from the plugin cache. Restart `claude` once after installing
+the plugins to see `[CAVEMAN] [PONYTAIL]`.
+
+### Verify
+```bash
+claude --version && hypa doctor && claude plugin list
 ```

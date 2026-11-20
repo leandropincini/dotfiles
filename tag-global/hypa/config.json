@@ -1,0 +1,1 @@
+{ "exclude_commands": ["rm", "mv", "sudo", "dd", "chmod", "chown", "kill", "killall"] }

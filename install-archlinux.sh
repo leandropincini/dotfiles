@@ -16,6 +16,8 @@ rcup -t archlinux \
      -x .git \
      -x .gitconfig \
      -x .editorconfig \
+     -x ./.claude/settings.json \
+     -x ./CLAUDE.md \
      -B valholl -q
 
 if [ -f ~/.config/zsh/.zshrc ]; then
