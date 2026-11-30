@@ -124,3 +124,9 @@ eval "$(mise activate zsh)"
 
 # Claude
 export PATH="$HOME/.local/bin:$PATH"
+
+herdr() {
+  mkdir -p ~/.claude/skills/herdr
+  command herdr --skill >| ~/.claude/skills/herdr/SKILL.md 2>/dev/null
+  command herdr "$@"
+}
