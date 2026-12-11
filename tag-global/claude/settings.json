@@ -1,5 +1,18 @@
 {
-  "attribution": false,
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "permissions": {
+    "ask": [
+      "Bash(*rm *)",
+      "Bash(*mv *)",
+      "Bash(*sudo *)",
+      "Bash(*chmod *)",
+      "Bash(*chown *)"
+    ]
+  },
   "model": "opus",
   "hooks": {
     "SessionStart": [
@@ -27,11 +40,18 @@
       }
     ]
   },
+  "statusLine": {
+    "type": "command",
+    "command": "bash ~/.claude/statusline.sh"
+  },
   "enabledPlugins": {
     "caveman@caveman": true,
     "ponytail@ponytail": true,
     "egm@egm": true,
-    "mattpocock-skills@mattpocock": true
+    "mattpocock-skills@mattpocock": true,
+    "gopls-lsp@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true,
+    "rust-analyzer-lsp@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "caveman": {
@@ -65,9 +85,5 @@
       "autoCompactWindow": 400000
     }
   },
-  "theme": "auto",
-  "statusLine": { "type": "command", "command": "bash ~/.claude/statusline.sh" },
-  "permissions": {
-    "ask": ["Bash(*rm *)", "Bash(*mv *)", "Bash(*sudo *)", "Bash(*chmod *)", "Bash(*chown *)"]
-  }
+  "theme": "auto"
 }
