@@ -43,3 +43,5 @@ atlassian-ide-plugin.xml
 # sbt
 dist/*
 target/*
+
+**/.claude/settings.local.json
