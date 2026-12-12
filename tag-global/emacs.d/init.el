@@ -1,16 +1,13 @@
-;;; init.el --- emacs configuration
+;;; init.el --- emacs configuration -*- lexical-binding: t -*-
 
 ;; only runs on emacs >= 29
 (let ((minver 29))
   (unless (>= emacs-major-version minver)
     (error "Your Emacs is too old --this configuration requires v%s or higher" minver)))
 
-;; add configuration sub-directories
-(let ((default-directory "~/.emacs.d/"))
-  (normal-top-level-add-subdirs-to-load-path))
-
-;; local path
-(add-to-list 'exec-path "/usr/local/bin")
+;; keep Custom output out of this file
+(setq custom-file (locate-user-emacs-file "custom.el"))
+(load custom-file 'noerror)
 
 ;; run the server if gnu/linux
 (when (eq system-type 'gnu/linux)
@@ -30,20 +27,7 @@
   (when (yes-or-no-p (format "Really delete '%s'?"
                              (file-name-nondirectory buffer-file-name)))
     (delete-file (buffer-file-name))
-    (kill-this-buffer)))
-
-(defun rename-this-file-and-buffer (new-name)
-  "Renames both current buffer and file it's visiting to NEW-NAME."
-  (interactive "sNew name: ")
-  (let ((name (buffer-name))
-        (filename (buffer-file-name)))
-    (unless filename
-      (error "Buffer '%s' is not visiting a file!" name))
-    (progn
-      (when (file-exists-p filename)
-        (rename-file filename new-name 1))
-      (set-visited-file-name new-name)
-      (rename-buffer new-name))))
+    (kill-buffer)))
 
 (defun browse-current-file ()
   "Open the current file as a URL using 'browse-url'."
@@ -64,25 +48,10 @@
   (add-hook mode (lambda () (display-line-numbers-mode 0))))
 
 ;; smart inference of indentation style
-(defun how-many-region (begin end regexp &optional interactive)
-  "Print number of non-trivial matches for REGEXP in region."
-  (interactive "r\nsHow many matches for (regex): \np")
-  (let ((count 0) opoint)
-    (save-excursion
-      (setq end (or end (point-max)))
-      (goto-char (or begin (point)))
-      (while (and (< (setq opoint (point)) end)
-                  (re-search-forward regexp end t))
-        (if (= opoint (point))
-            (forward-char 1)
-          (setq count (1+ count))))
-      (if interactive (message "%d ocurrences" count))
-      count)))
-
 (defun infer-indentation-style ()
   "When our source file uses tabs, we use tabs, if spaces spaces."
-  (let ((space-count (how-many-region (point-min) (point-max) "^ "))
-        (tab-count (how-many-region (point-min) (point-max) "^\t")))
+  (let ((space-count (how-many "^ " (point-min) (point-max)))
+        (tab-count (how-many "^\t" (point-min) (point-max))))
     (if (> space-count tab-count) (setq indent-tabs-mode nil))
     (if (> tab-count space-count) (setq indent-tabs-mode t))))
 
@@ -90,10 +59,6 @@
   (lambda ()
     (unless (derived-mode-p 'go-mode)
       (infer-indentation-style))))
-
-;; auto (on save) clear trailing spaces
-(add-hook 'before-save-hook 'whitespace-cleanup)
-(add-hook 'before-save-hook 'delete-trailing-whitespace)
 
 ;; auto (on save) add new eof line
 (setq require-final-newline t)
@@ -103,23 +68,7 @@
 (require 'package)
 
 ;; secure gnu repo
-(setq tls-checktrust t)
-
-(setq python (or (executable-find "py.exe")
-                 (executable-find "python")))
-
-(let ((trustfile
-      (replace-regexp-in-string
-       "\\\\" "/"
-       (replace-regexp-in-string
-        "\n" ""
-        (shell-command-to-string (concat python " -m certifi"))))))
- (setq tls-program
-       (list
-        (format "gnutls-cli%s --x509cafile %s -p %%p %%h"
-                (if (eq window-system 'w32) ".exe" "") trustfile)))
- (setq gnutls-verify-error t)
- (setq gnutls-trustfiles (list trustfile)))
+(setq gnutls-verify-error t)
 
 ;; You can test the tls settings by using the following code snippet:
 
@@ -140,41 +89,37 @@
 
 (defvar melpa '("melpa" . "https://melpa.org/packages/"))
 (defvar gnu '("gnu" . "https://elpa.gnu.org/packages/"))
-(defvar melpa-stable '("melpa-stable" . "https://stable.melpa.org/packages/"))
 
 ;; set package repo
 (setq package-archives nil)
-(add-to-list 'package-archives melpa-stable t)
 (add-to-list 'package-archives gnu t)
 (add-to-list 'package-archives melpa t)
 
 (unless package-archive-contents
   (package-refresh-contents))
 
-(unless (package-installed-p 'use-package)
-  (package-install 'use-package))
-(eval-when-compile (require 'use-package))
+;; the use-package autoload only loads use-package-core; :ensure needs the full library
+(require 'use-package)
 
 (setq use-package-always-ensure t)
 (setq use-package-always-pin "melpa")
 
+;; GUI Emacs on macOS does not inherit the shell PATH (homebrew, mise shims)
+(use-package exec-path-from-shell
+  :if (memq window-system '(mac ns))
+  :config
+  (exec-path-from-shell-initialize))
+
 (use-package emacs
-  :init
-  (add-to-list 'default-frame-alist '(undecorated . t))
-  (add-to-list 'default-frame-alist '(fullscreen . maximized))
   :config
   ;; UI related
   (setq inhibit-startup-message t
         ring-bell-function 'ignore
-        visible-bell -1)
-  (tool-bar-mode -1)
-  (scroll-bar-mode -1)
+        visible-bell nil)
   (set-fringe-mode 10)
-  (menu-bar-mode -1)
   (blink-cursor-mode -1)
   (column-number-mode t)
   (global-hl-line-mode 1)
-  (show-paren-mode 1)
 
   ;; UTF-8 encoding
 ;;  (setq utf-translate-clj-mode nil)
@@ -196,29 +141,30 @@
 
   ;; Performance optmizations
 ;;  (setq load-prefer-newer t) ;; Always load newest byte code
-  (setq gc-cons-threshold (* 100 1024 1024))
   (setq large-file-warning-threshold (* 100 1024 1024))
 
   ;; Editor behavior
-  (fset 'yes-or-no-p 'y-or-n-p)
+  (setq use-short-answers t)
 ;;  (setq shift-select-mode nil) ;; Classic select
   (setq-default indent-tabs-mode nil))
 
-(use-package auto-package-update
-  :config
-  (setq auto-package-update-delete-old-versions t
-        auto-package-update-hide-results t)
-  (auto-package-update-maybe))
+;; auto (on save) clear trailing spaces, only on edited lines
+(use-package ws-butler
+  :hook ((prog-mode . ws-butler-mode)
+         (text-mode . ws-butler-mode)))
 
 (use-package diminish)
 
 (use-package eldoc
+  :ensure nil
   :diminish eldoc-mode)
 
 (use-package subword
+  :ensure nil
   :diminish subword-mode
   :hook ((clojure-mode . subword-mode)))
 
+;; built in on emacs 30, installed from melpa on emacs 29
 (use-package editorconfig
   :diminish editorconfig-mode
   :config
@@ -229,7 +175,7 @@
   :bind (("M-x" . counsel-M-x)
          ("C-x b" . counsel-ibuffer)
          ("C-x C-f" . counsel-find-file)
-         ("C-c C-c m" . counsel-imenu)
+         ("C-c i" . counsel-imenu)
          :map minibuffer-local-map
          ("C-r" . 'counsel-minibuffer-history))
   :config
@@ -269,8 +215,7 @@
 (use-package ivy-rich
   :after ivy
   :init
-  (setq ivy-format-function #'ivy-format-function-line
-        ivy-rich-path-style 'abbrev)
+  (setq ivy-rich-path-style 'abbrev)
   ;; (setq ivy-rich-display-transformers-list
   ;;       '(ivy-witch-buffer
   ;;         (:columns ((ivy-rich-switch-buffer-icon (:width 2))
@@ -312,22 +257,20 @@
   :config
   (ivy-rich-mode 1))
 
-  (use-package helpful
-    :after counsel
-    :custom
-    (counsel-describe-function-function #'helpful-callable)
-    (counsel-describe-variable-function #'helpful-variable)
-    :bind
-    ([remap describe-function] . helpful-function)
-    ([remap describe-symbol] . helpful-symbol)
-    ([remap describe-variable] . helpful-variable)
-    ([remap describe-command] . helpful-command)
-    ([remap describe-key] . helpful-key))
+(use-package helpful
+  :after counsel
+  :custom
+  (counsel-describe-function-function #'helpful-callable)
+  (counsel-describe-variable-function #'helpful-variable)
+  :bind
+  ([remap describe-function] . helpful-callable)
+  ([remap describe-symbol] . helpful-symbol)
+  ([remap describe-variable] . helpful-variable)
+  ([remap describe-command] . helpful-command)
+  ([remap describe-key] . helpful-key))
 
 (use-package projectile
   :pin melpa
-  :init
-  (setq projectile-completion-system 'ivy)
   :config
   (projectile-mode)
   (setq projectile-project-search-path '("~/projects/")
@@ -337,16 +280,12 @@
   :bind-keymap
   ("C-c p" . projectile-command-map))
 
-(use-package ripgrep)
-
-(use-package projectile-ripgrep
-  :after projectile ripgrep)
-
 (use-package counsel-projectile
-  :after projectile-ripgrep
+  :after projectile
   :config
   (counsel-projectile-mode))
 
+;; built in on emacs 30, installed from melpa on emacs 29
 (use-package which-key
   :init (which-key-mode)
   :diminish which-key-mode
@@ -392,13 +331,13 @@
 (use-package rainbow-mode
   :pin gnu
   :diminish
-  :hook ((prog-mode . rainbow-mode)))
+  :hook ((css-mode . rainbow-mode)
+         (web-mode . rainbow-mode)))
 
 ;; Review
 (use-package company
   :bind (("C-c /" . company-complete))
-  :hook ((go-mode . company-mode)
-         (python-mode . company-mode))
+  :hook ((after-init . global-company-mode))
   :config
   (setq company-idle-delay 0.1
         company-show-quick-access t
@@ -408,13 +347,13 @@
         company-icon-size 20
         company-minimum-prefix-length 2
         company-tooltip-align-annotations t
-        company-tooltip-flip-when-above t)
-  (global-company-mode))
+        company-tooltip-flip-when-above t))
 
 (use-package flyspell
+  :ensure nil
   :hook ((clojure-mode . flyspell-mode)
          (text-mode . flyspell-mode)
-         (program-mode . flyspell-prog-mode))
+         (prog-mode . flyspell-prog-mode))
   :config
   (setq ispell-program-name "aspell"
         ispell-extra-args '("--sug-mode=ultra")))
@@ -425,25 +364,20 @@
 (use-package graphql-mode)
 
 (use-package clojure-mode
-  :mode "\\.clj\\'"
-  :mode "\\.edn\\'"
+  :hook ((clojure-mode . (lambda () (setq-local fill-column 80))))
   :config
-  (setq default-fill-column 80
-        clojure-indent-style 'align-arguments
+  (setq clojure-indent-style 'align-arguments
         clojure-thread-all-but-last t))
 
 (use-package clojure-mode-extra-font-locking
-  :after clojure-mode
-  :diminish clojure-mode-extra-font-locking)
+  :after clojure-mode)
 
 (use-package cider
   :after clojure-mode
   :hook ((cider-mode . eldoc-mode)
          (cider-repl-mode . eldoc-mode)
          (cider-repl-mode . paredit-mode)
-         (cider-repl-mode . rainbow-mode)
-         (cider-repl-mode . rainbow-delimiters-mode)
-         (cider-repl-mode . company-mode))
+         (cider-repl-mode . rainbow-delimiters-mode))
   :config
   (setq nrepl-log-messages t
 ;;        cider-lein-command "lein"
@@ -471,7 +405,6 @@
   :hook ((clojure-mode . clj-refactor-mode))
   :init
   (setq cljr-warn-on-eval nil
-        clojure-thread-all-but-last t
         cljr-magic-require-namespaces
         '(("s" . "schema.core")
           ("d" . "datomic.api")
@@ -481,15 +414,31 @@
   (setq cljr-add-ns-to-blank-clj-files nil
         cljr-eagerly-build-asts-on-startup nil))
 
-(use-package flycheck-joker
-  :after flycheck-mode)
+;; tree-sitter grammars; install once with M-x treesit-install-language-grammar
+(setq treesit-language-source-alist
+      '((java "https://github.com/tree-sitter/tree-sitter-java")
+        (kotlin "https://github.com/fwcd/tree-sitter-kotlin")))
 
-(use-package flycheck-clojure
-  :after flycheck-mode)
+(when (treesit-language-available-p 'java)
+  (add-to-list 'major-mode-remap-alist '(java-mode . java-ts-mode)))
+
+(use-package kotlin-ts-mode
+  :mode "\\.kts?\\'")
 
 (use-package lsp-java
-  :after lsp
+  :after lsp-mode
   :config
+  ;; jdtls runs on the LTS JDK; projects compile against the JDK they declare
+  ;; JDKs from mise; versions not installed on this machine are skipped
+  (let ((jdk (lambda (v) (expand-file-name (concat "~/.local/share/mise/installs/java/temurin-" v)))))
+    (when (file-executable-p (concat (funcall jdk "25") "/bin/java"))
+      (setq lsp-java-java-path (concat (funcall jdk "25") "/bin/java")))
+    (setq lsp-java-configuration-runtimes
+          (vconcat
+           (seq-filter (lambda (rt) (file-directory-p (plist-get rt :path)))
+                       `((:name "JavaSE-17" :path ,(funcall jdk "17"))
+                         (:name "JavaSE-25" :path ,(funcall jdk "25") :default t)
+                         (:name "JavaSE-27" :path ,(funcall jdk "27")))))))
   (setq lsp-java-references-code-lens-enabled t
         lsp-java-implementations-code-lens-enabled t
         lsp-file-watch-ignored-directories
@@ -505,10 +454,8 @@
   ;; (dap-auto-configure-mode t)
   :config
   (dap-auto-configure-mode)
-  (dap-mode 1)
-  (dap-ui-mode 1)
   (dap-ui-controls-mode 1)
-;;  (require 'dap-java)
+  (require 'dap-java)
   (require 'dap-hydra)
   (require 'dap-dlv-go)
   (require 'dap-python)
@@ -524,7 +471,6 @@
          :env nil))
   (define-prefix-command 'dap-prefix-map)
   (global-set-key (kbd "C-c d") 'dap-prefix-map)
-  (global-set-key (kbd "C-c C-d") 'dap-prefix-map)
   (define-key dap-prefix-map (kbd "d") 'dap-debug)
   (define-key dap-prefix-map (kbd "C-d") 'dap-debug)
   (define-key dap-prefix-map (kbd "b a") 'dap-breakpoint-add)
@@ -565,55 +511,55 @@
 
 (use-package lsp-mode
   :hook ((go-mode . lsp-deferred)
-         (clojure-mode . lsp)
-         (clojurec-mode . lsp)
-         (clojurescript-mode . lsp)
-         (java-mode . lsp)
+         (clojure-mode . lsp-deferred)
+         (java-mode . lsp-deferred)
+         (java-ts-mode . lsp-deferred)
+         (kotlin-ts-mode . lsp-deferred)
          (python-mode . lsp-deferred)
          ;(lsp-mode . lsp-enable-which-key-intergration)
          )
   :commands (lsp lsp-deferred)
   :init
   (setq lsp-enable-indentation nil
-        lsp-prefer-flymake nil
-        lsp-log-io t
-        lsp-enable-file-watchers t
+        lsp-log-io nil
         lsp-enable-symbol-highlighting nil
         lsp-lens-enable t
-        lsp-semantic-tokens-enable t
         lsp-file-watch-threshold 15000
         lsp-signature-auto-activate nil
         lsp-go-use-gofumpt t)
-  :custom
-  ((lsp-clojure-server-command '("bash" "-c" "clojure-lsp")))
   :config
   (lsp-register-custom-settings
-   '(("glopls.usePlaceholders" t t)
+   '(("gopls.usePlaceholders" t t)
      ("gopls.staticcheck" t t)
      ("gopls.completeUnimported" t t)
      ("gopls.semanticTokens" t t)))
   (setq lsp-enable-file-watchers nil
-        lsp-gopls-complete-unimported t
-        lsp-gopls-staticcheck t
         lsp-headerline-breadcrumb-enable nil
         ;;        lsp-signature-render-documentation nil
-        lsp-signature-function 'lsp-signature-posframe
         lsp-semantic-tokens-enable t
         lsp-idle-delay 0.2
-        lsp-use-plist nil
         lsp-completion-sort-initial-results t
         lsp-completion-no-cache t
         lsp-completion-use-last-result nil
-        lsp-pyls-plugins-flake8-enabled t)
+        lsp-pylsp-plugins-flake8-enabled t)
   (advice-add #'lsp-rename :after (lambda (&rest _) (projectile-save-project-buffers)))
-  (setenv "PATH" (concat
-                  "/usr/local/bin" path-separator
-                  (getenv "PATH")))
   (dolist (m '(clojure-mode
                clojurec-mode
                clojurescript-mode
                clojurex-mode))
     (add-to-list 'lsp-language-id-configuration `(,m . "clojure")))
+  ;; JetBrains kotlin-lsp (Homebrew); priority 1 wins over the bundled kotlin-ls,
+  ;; whose server is deprecated upstream
+  (lsp-register-client
+   (make-lsp-client
+    :new-connection (lsp-stdio-connection '("kotlin-lsp" "--stdio"))
+    :major-modes '(kotlin-mode kotlin-ts-mode)
+    :priority 1
+    :server-id 'jb-kotlin-lsp
+    ;; IntelliJ-specific status notifications; without handlers lsp-mode warns on each one
+    :notification-handlers (lsp-ht ("intellij/workspaceImportStatus" #'ignore)
+                                   ("intellij/workspaceImportState" #'ignore)
+                                   ("intellij/ready-for-test" #'ignore))))
   :bind
   (:map lsp-mode-map
         ("C-c l f r" . lsp-find-references)
@@ -643,7 +589,7 @@
   (yas-global-mode 1))
 
 (use-package markdown-mode
-  :mode ("\\.md'" . gfm-mode)
+  :mode ("\\.md\\'" . gfm-mode)
   :mode ("\\.markdown\\'" . gfm-mode)
   :config
   (setq markdown-fontify-code-blocks-natively t)
@@ -671,20 +617,19 @@
          ("\\.yaml\\'" . yaml-mode)
          ("/kubectl\\.conf\\'" . yaml-mode)
          ("\\.kube/config\\'" . yaml-mode))
-  :hook ((yaml-mode . (lambda ()
-                        (flycheck-mode)
-                        (company-mode)
-                        (define-key yaml-mode-map "\C-m" 'newline-and-indent))))
   :config
   (defun kubernetes-apply-current-file ()
     "Apply the current kubernetes configuration file."
     (interactive)
-    (shell-command (format "kubectl apply -f %s" (buffer-file-name))))
+    (shell-command (format "kubectl apply -f %s"
+                           (shell-quote-argument (buffer-file-name)))))
 
   (defun kubernetes-delete-current-file ()
     "Delete the resources defined in current kubernetes configuration file."
     (interactive)
-    (shell-command (format "kubectl delete -f %s" (buffer-file-name))))
+    (when (yes-or-no-p (format "kubectl delete -f %s? " (buffer-file-name)))
+      (shell-command (format "kubectl delete -f %s"
+                             (shell-quote-argument (buffer-file-name))))))
 
   :bind (:map yaml-mode-map
               ("C-c C-k a" . kubernetes-apply-current-file)
@@ -697,9 +642,7 @@
   (json-mode . (lambda ()
                  (setq-local js-indent-level 2))))
 
-(use-package xml-mode
-  :ensure nil
-  :mode "\\.wsdl\\'")
+(add-to-list 'auto-mode-alist '("\\.wsdl\\'" . nxml-mode))
 
 (use-package web-mode
   :mode (("\\.phtml\\'" . web-mode)
@@ -709,7 +652,6 @@
          ("\\.mustache\\'" . web-mode)
          ("\\.djhtml\\'" . web-mode)
          ("\\.html?\\'" . web-mode)
-         ("\\.jinja\\'" . web-mode)
          ("\\.template\\'" . web-mode))
   :config
   (setq web-mode-markup-indent-offset 2
@@ -724,32 +666,26 @@
          (css-mode . emmet-mode)))
 
 (use-package dockerfile-mode
-  :mode "\\Dockerfile.*\\'")
+  :defer t)
 
 (use-package feature-mode)
 
 (use-package go-mode
   :mode "\\.go\\'"
-  :custom
-  (tab-width 4)
   :init
   (defun personalized-go-mode-setup ()
-    (setq whitespace-style '(face tabs tab-mark trailing))
+    (setq-local whitespace-style '(face tabs tab-mark trailing))
     (setq-local indent-tabs-mode t)
     (setq-local tab-width 4)
     (setq-local standard-indent 4)
-    (setq-local indent-line-function 'go-mode-indent-line)
-    (setq-local gofmt-command "gofumpt")
-    (setq-local gofmt-args nil)
-    (setq-local golang-format-on-save t)
     (setq-local tab-stop-list (number-sequence 4 200 4))
 
     ;; (electric-indent-local-mode 1)
-    (setq-local electric-indent-chars (append electric-indent-chars '(?} ?\) ?: ?\;))))
-    :hook ((go-mode . personalized-go-mode-setup)
-         (go-mode . lsp-deferred)
-         (before-save . lsp-format-buffer)
-         (before-save . lsp-organize-imports)))
+    (setq-local electric-indent-chars (append electric-indent-chars '(?} ?\) ?: ?\;)))
+    ;; buffer-local, so other modes do not format through lsp on save
+    (add-hook 'before-save-hook #'lsp-format-buffer nil t)
+    (add-hook 'before-save-hook #'lsp-organize-imports nil t))
+  :hook ((go-mode . personalized-go-mode-setup)))
 
 (use-package gotest
   :after go-mode
@@ -768,9 +704,8 @@
 (use-package protobuf-mode
   :mode "\\.proto\\'")
 
-(use-package python-mode
+(use-package python
   :ensure nil
-  :mode "\\.py\\'"
   :custom
   (python-indent-offset 4)
   :hook
@@ -780,25 +715,17 @@
                    (setq fill-column 88))))
 
 (use-package pyvenv
-  :after python-mode
+  :after python
   :config
-  (pyenv-mode 1))
-
-(use-package anaconda-mode
-  :after python-mode
-  :hook
-  ((python-mode . anaconda-mode)
-   (python-mode . anaconda-eldoc-mode)))
-
-(use-package company-anaconda
-  :after (company anaconda-mode)
-  :config
-  (add-to-list 'company-backends 'company-anaconda))
+  (pyvenv-mode 1))
 
 (use-package django-mode
-  :mode ("\\.djhtml\\'" . django-mode)
+  :commands django-mode
   :hook (python-mode . (lambda ()
-                         (when (string-match-p "django" (buffer-file-name))
+                         ;; django-mode derives from python-mode and re-runs this hook
+                         (when (and buffer-file-name
+                                    (not (derived-mode-p 'django-mode))
+                                    (string-match-p "django" buffer-file-name))
                            (django-mode)))))
 
 (use-package djangonaut
@@ -814,25 +741,26 @@
         ein:output-area-inlined-images t))
 
 (use-package python-black
-  :after python-mode
-  :hook (python-mode . python-blakc-on-save-mode))
+  :after python
+  :hook (python-mode . python-black-on-save-mode))
 
 (use-package python-isort
-  :after python-mode
-  :hook ((python-mode . py-isort-enable-on-save)))
+  :after python
+  :hook ((python-mode . python-isort-on-save-mode)))
 
 (use-package make-mode
+  :ensure nil
   :mode (("\\Makefile\\..*" . makefile-mode)))
 
 (use-package terraform-mode
   :mode (("\\.tf\\'" . terraform-mode)))
 
 (use-package org
-  :bind (:map org-mode-map
-              ("C-c o l" . org-store-link)
-              ("C-c o a" . org-agenda)
-              ("C-c o c" . org-capture)
-              ("C-c o b" . org-switchb))
+  :ensure nil
+  :bind (("C-c o l" . org-store-link)
+         ("C-c o a" . org-agenda)
+         ("C-c o c" . org-capture)
+         ("C-c o b" . org-switchb))
   :config (setq org-log-done 'time))
 
 ;; default font and size
@@ -854,12 +782,10 @@
                         :family "Fira Code Retina"
                         :height 120))
   (if (daemonp)
-      (and (add-hook 'after-make-frame-functions
-                     (lambda (frame)
-                       (with-selected-frame frame
-                         (lp/set-ui-font-faces))))
-           (use-package dracula-theme
-             :config (load-theme 'dracula t)))
+      (add-hook 'after-make-frame-functions
+                (lambda (frame)
+                  (with-selected-frame frame
+                    (lp/set-ui-font-faces))))
       (lp/set-terminal-font-faces)))
 
 (when (eq system-type 'darwin)
@@ -908,16 +834,3 @@
 
 ;; end of packages - load emacs packages
 ;;; init.el ends here
-(custom-set-variables
- ;; custom-set-variables was added by Custom.
- ;; If you edit it by hand, you could mess it up, so be careful.
- ;; Your init file should contain only one such instance.
- ;; If there is more than one, they won't work right.
- '(lsp-clojure-custom-server-command '("bash" "-c" "clojure-lsp") nil nil "Customized with use-package lsp-mode")
- '(package-selected-packages nil))
-(custom-set-faces
- ;; custom-set-faces was added by Custom.
- ;; If you edit it by hand, you could mess it up, so be careful.
- ;; Your init file should contain only one such instance.
- ;; If there is more than one, they won't work right.
- )

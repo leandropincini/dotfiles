@@ -249,6 +249,28 @@ Install java using mise:
 mise use -g java@temurin-27.0.1+0
 ```
 
+Install the LTS JDK too. Emacs runs the Java language server (jdtls) on it, and lists 17, 25 and 27 as project runtimes when they are installed:
+```bash
+mise install java@temurin-25 java@temurin-17
+```
+
+### Kotlin
+
+Install the JetBrains Kotlin language server (about 1.2 GB). It ships under a JetBrains EULA, which the Homebrew launcher accepts for you; read it with `kotlin-lsp --show-eula`:
+```bash
+brew install JetBrains/utils/kotlin-lsp
+```
+
+### Emacs: Java and Kotlin
+
+Run once in Emacs, after the [Dotfiles](#dotfiles) and the Java steps. `init.el` already holds the grammar sources and the LSP setup.
+```
+M-x treesit-install-language-grammar RET java RET
+M-x treesit-install-language-grammar RET kotlin RET
+M-x lsp-install-server RET jdtls RET
+```
+Restart Emacs after installing the Java grammar: `init.el` switches `.java` files to `java-ts-mode` only when the grammar is present.
+
 ### Go lang
 ```bash
 mise use -g go@1.27.4 &&
