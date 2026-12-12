@@ -261,15 +261,17 @@ Install the JetBrains Kotlin language server (about 1.2 GB). It ships under a Je
 brew install JetBrains/utils/kotlin-lsp
 ```
 
-### Emacs: Java and Kotlin
+### Emacs: tree-sitter grammars and Java server
 
-Run once in Emacs, after the [Dotfiles](#dotfiles) and the Java steps. `init.el` already holds the grammar sources and the LSP setup.
+Run once, after the [Dotfiles](#dotfiles) and the Java steps, and after Emacs has started once so its packages are installed. `init.el` already holds the grammar sources; this builds them all into `~/.emacs.d/tree-sitter/` (needs `git` and a C compiler). Keep `(package-activate-all)` before loading `init.el`: batch mode skips package activation, and without it the run installs broken copies of any missing package.
+```bash
+emacs --batch --eval '(package-activate-all)' -l ~/.emacs.d/init.el --eval '(mapc (function treesit-install-language-grammar) (mapcar (function car) treesit-language-source-alist))'
 ```
-M-x treesit-install-language-grammar RET java RET
-M-x treesit-install-language-grammar RET kotlin RET
+Then, inside Emacs:
+```
 M-x lsp-install-server RET jdtls RET
 ```
-Restart Emacs after installing the Java grammar: `init.el` switches `.java` files to `java-ts-mode` only when the grammar is present.
+Restart Emacs afterwards: `init.el` switches Go, Python, YAML, JSON, Dockerfile and Java files to their tree-sitter modes only when the grammar is present.
 
 ### Go lang
 ```bash

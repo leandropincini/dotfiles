@@ -912,12 +912,9 @@ Install with pacman:
 sudo pacman -S mise
 ```
 
-Add the following in the end of `~/.zshrc`:
-
-```bash
-# mise
-eval "$(mise activate zsh)"
-```
+The dotfiles already set mise up:
+- `~/.config/zsh/zshrc` runs `mise activate zsh` for interactive shells.
+- `~/.zprofile` adds the mise shims to PATH before `startx`, so the X session (and GUI Emacs started from it) finds mise tools such as `java`, `gopls` and `dlv`.
 
 ## Java
 
@@ -926,6 +923,52 @@ Install java using mise:
 ```bash
 mise use -g java@temurin-26.0.2+101
 ```
+
+Install the LTS JDKs too. Emacs runs the Java language server (jdtls) on Temurin 25, and lists 17, 25 and 27 as project runtimes when they are installed:
+
+```bash
+mise install java@temurin-25 java@temurin-17
+```
+
+## Kotlin
+
+Install the JetBrains Kotlin language server from its [GitHub releases](https://github.com/Kotlin/kotlin-lsp/releases) (there is no Homebrew on Arch). Download the Linux zip, then:
+
+```bash
+sudo mkdir -p /opt/kotlin-lsp
+sudo unzip ~/Downloads/kotlin-lsp-*.zip -d /opt/kotlin-lsp
+sudo chmod +x /opt/kotlin-lsp/bin/intellij-server
+sudo ln -s /opt/kotlin-lsp/bin/intellij-server /usr/local/bin/kotlin-lsp
+kotlin-lsp --version
+```
+
+Use `/usr/local/bin`, not `~/.local/bin`: `~/.local/bin` is added to PATH only in interactive shells, so GUI Emacs would not find it. The server ships under a JetBrains EULA (`kotlin-lsp --show-eula`).
+
+## Emacs
+
+`emacs` is installed in the [Programs](#programs) step; Arch builds it with tree-sitter. Install the spell checker used by flyspell:
+
+```bash
+sudo pacman -Sy aspell aspell-en aspell-pt
+```
+
+Start Emacs once so it installs its packages, then build the tree-sitter grammars listed in `init.el` (needs `git` and `gcc` from `base-devel`). Keep `(package-activate-all)` before loading `init.el`: batch mode skips package activation, and without it the run installs broken copies of any missing package.
+
+```bash
+emacs --batch --eval '(package-activate-all)' -l ~/.emacs.d/init.el --eval '(mapc (function treesit-install-language-grammar) (mapcar (function car) treesit-language-source-alist))'
+```
+
+Then, inside Emacs:
+
+```
+M-x lsp-install-server RET jdtls RET
+```
+
+Restart Emacs afterwards: `init.el` switches Go, Python, YAML, JSON, Dockerfile and Java files to their tree-sitter modes only when the grammar is present.
+
+Notes:
+- Packages and the package list update themselves once a week, a few seconds after Emacs opens.
+- In a terminal frame (`emacs -nw`, or `emacsclient -t` against a daemon), `init.el` installs `corfu-terminal` from NonGNU ELPA so the completion popup works on Emacs 30.
 
 ## Clojure
 From inside your clojure projects directory:

@@ -1,3 +1,7 @@
+# mise shims for the X session started below (GUI Emacs inherits this PATH);
+# interactive shells still run `mise activate` from zshrc
+command -v mise >/dev/null && eval "$(mise activate zsh --shims)"
+
 if [ -z "${DISPLAY}" ] && [ "${XDG_VTNR}" -eq 1 ]; then
 	exec startx
 fi

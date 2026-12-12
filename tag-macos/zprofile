@@ -1,2 +1,6 @@
 
 eval "$(/opt/homebrew/bin/brew shellenv)"
+
+# mise shims for login shells and GUI apps (Emacs reads PATH from a login shell);
+# interactive shells still run `mise activate` from zshrc
+command -v mise >/dev/null && eval "$(mise activate zsh --shims)"

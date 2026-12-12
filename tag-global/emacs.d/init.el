@@ -89,12 +89,18 @@
 
 (defvar melpa '("melpa" . "https://melpa.org/packages/"))
 (defvar gnu '("gnu" . "https://elpa.gnu.org/packages/"))
+;; NonGNU ELPA: only for corfu-terminal, which is not on MELPA
+(defvar nongnu '("nongnu" . "https://elpa.nongnu.org/nongnu/"))
 
 ;; set package repo
 (setq package-archives nil)
 (add-to-list 'package-archives gnu t)
+(add-to-list 'package-archives nongnu t)
 (add-to-list 'package-archives melpa t)
 
+;; startup only activates packages, so package-archive-contents starts empty: read the
+;; saved package list instead of downloading it on every start (weekly refresh is below)
+(package-read-all-archive-contents)
 (unless package-archive-contents
   (package-refresh-contents))
 
@@ -108,7 +114,21 @@
 (use-package exec-path-from-shell
   :if (memq window-system '(mac ns))
   :config
+  ;; login shell only: ~/.zprofile sets the homebrew and mise shims PATH, and an
+  ;; interactive shell (-i) would also run the slower ~/.zshrc
+  (setq exec-path-from-shell-arguments '("-l"))
   (exec-path-from-shell-initialize))
+
+;; weekly update of the package list and installed packages; runs once Emacs has been
+;; idle for 5 seconds after startup, so opening Emacs is not blocked by the download
+(use-package auto-package-update
+  :defer t
+  :init
+  (setq auto-package-update-interval 7
+        auto-package-update-delete-old-versions t
+        auto-package-update-hide-results t)
+  (add-hook 'emacs-startup-hook
+            (lambda () (run-with-idle-timer 5 nil #'auto-package-update-maybe))))
 
 (use-package emacs
   :config
@@ -170,98 +190,43 @@
   :config
   (editorconfig-mode 1))
 
-(use-package counsel
+;; completion: vertico (minibuffer UI), orderless (matching),
+;; marginalia (annotations), consult (search and navigation commands)
+(use-package vertico
   :demand t
-  :bind (("M-x" . counsel-M-x)
-         ("C-x b" . counsel-ibuffer)
-         ("C-x C-f" . counsel-find-file)
-         ("C-c i" . counsel-imenu)
-         :map minibuffer-local-map
-         ("C-r" . 'counsel-minibuffer-history))
+  :bind (("C-c C-r" . vertico-repeat)
+         :map vertico-map
+         ("C-j" . vertico-next)
+         ("C-k" . vertico-previous))
+  :hook ((minibuffer-setup . vertico-repeat-save))
   :config
-  (setq ivy-initial-inputs-alist nil))
-
-(use-package ivy
-  :after counsel
-  :diminish ivy-mode
-  :bind (("C-s" . swiper)
-         ("C-c C-r" . ivy-resume)
-         :map ivy-minibuffer-map
-         ("C-j" . ivy-next-line)
-         ("C-k" . ivy-previous-line)
-         :map ivy-switch-buffer-map
-         ("C-j" . ivy-next-line)
-         ("C-k" . ivy-previous-line)
-         :map ivy-reverse-i-search-map
-         ("C-k" . ivy-previous-line))
-  :init
-  (ivy-mode 1)
-  :config
-  (setq ivy-use-virtual-buffers t
-        ivy-wrap t
-        ivy-count-format "(%d/%d) "
+  (setq vertico-cycle t
         enable-recursive-minibuffers t)
+  (vertico-mode 1))
 
-  (push '(completion-at-point . ivy--regex-fuzzy) ivy-re-builders-alist)
-  (push '(swiper . ivy--regex-ignore-order) ivy-re-builders-alist)
-  (push '(counsel-M-x . ivy--regex-ignore-order) ivy-re-builders-alist)
-
-;;  (setf (alist-get 'counsel-projectile-ag ivy-height-alist) 15)
-;;  (setf (alist-get 'counsel-projectile-rg ivy-height-alist) 15)
-;;  (setf (alist-get 'swiper ivy-height-alist) 15)
-;;  (setf (alist-get 'counsel-switch-buffer ivy-height-alist) 7)
-  )
-
-(use-package ivy-rich
-  :after ivy
-  :init
-  (setq ivy-rich-path-style 'abbrev)
-  ;; (setq ivy-rich-display-transformers-list
-  ;;       '(ivy-witch-buffer
-  ;;         (:columns ((ivy-rich-switch-buffer-icon (:width 2))
-  ;;                    (ivy-rich-candidate (:width 40))
-  ;;                    (ivy-rich-switch-buffer-size (:width 7))
-  ;;                    (ivy-rich-switch-buffer-indicators (:width 4 :face error :align right))
-  ;;                    (ivy-rich-switch-buffer-major-mode (:width 12 :face warning))
-  ;;                    (ivy-rich-switch-buffer-project (:width 15 :face sucess))
-  ;;                    (ivy-rich-switch-buffer-path (:witdht (lambda (x) (ivy-rich-switch-buffer-shorten-path x (ivy-rich-minibuffer-width 0.3))))))
-  ;;                   :predicate (lambda (cand) (if-let ((buffer (get-buffer cand)))
-  ;;                                                 (with-current-buffer buffer
-  ;;                                                   (not (derived-mode-p 'exwm-mode))))))
-  ;;         counsel-find-file
-  ;;         (:columns ((ivy-read-file-transformer)
-  ;;                    (ivy-rich-counsel-find-file-truename (:face font-lock-doc-face))))
-  ;;         counsel-M-x
-  ;;         (:columns ((counsel-M-x-transformer (:width 35))
-  ;;                    (ivy-rich-counsel-function-docstring (:width 34 :face font-lock-doc-face))))
-  ;;         counsel-describe-function
-  ;;         (:columns ((counsel-describe-function-transformer (:width 35))
-  ;;                    (ivy-rich-counsel-function-docstring (:width 34 :face font-lock-doc-face))))
-  ;;         counsel-describe-variable
-  ;;         (:columns ((counsel-describe-variable-transformer (:width 35))
-  ;;                    (ivy-rich-counsel-variable-docstring (:width 34 :face font-lock-doc-face))))
-  ;;         package-install
-  ;;         (:columns ((ivy-rich-candidate (:width 25))
-  ;;                    (ivy-rich-package-version (:width 12 :face font-lock-comment-face))
-  ;;                    (ivy-rich-package-archive-summary (:width 7 :face font-lock-builtin-face))
-  ;;                    (ivy-rich-package-install-summary (:width 23 :face font-lock-doc-face))))
-  ;;         counsel-projectile-find-file
-  ;;         (:columns ((ivy-rich-switch-buffer-icon (:width 2))
-  ;;                    (ivy-rich-candidate (:width 30))
-  ;;                    (ivy-rich-switch-buffer-size (:width 7))
-  ;;                    (ivy-rich-switch-buffer-indicators (:width 4 :face error :align right))
-  ;;                    (ivy-rich-switch-buffer-major-mode (:width 12 :face warning))
-  ;;                    (ivy-rich-switch-buffer-project (:width 15 :face success))
-  ;;                    (ivy-rich-switch-buffer-path (:width (lambda (x) (ivy-rich-switch-buffer-shorten-path x (ivy-rich-minibuffer-width 0.3))))))
-  ;;          :predicate (lambda (cand) (get-buffer cand))))))
+(use-package orderless
   :config
-  (ivy-rich-mode 1))
+  (setq completion-styles '(orderless basic)
+        completion-category-defaults nil
+        completion-category-overrides '((file (styles partial-completion)))))
+
+(use-package marginalia
+  :config
+  (marginalia-mode 1))
+
+(use-package consult
+  :bind (("C-x b" . consult-buffer)
+         ("C-c i" . consult-imenu)
+         ("C-s" . consult-line)
+         :map minibuffer-local-map
+         ("C-r" . consult-history))
+  :init
+  ;; recent files show up in consult-buffer
+  (recentf-mode 1)
+  (setq xref-show-xrefs-function #'consult-xref
+        xref-show-definitions-function #'consult-xref))
 
 (use-package helpful
-  :after counsel
-  :custom
-  (counsel-describe-function-function #'helpful-callable)
-  (counsel-describe-variable-function #'helpful-variable)
   :bind
   ([remap describe-function] . helpful-callable)
   ([remap describe-symbol] . helpful-symbol)
@@ -269,21 +234,30 @@
   ([remap describe-command] . helpful-command)
   ([remap describe-key] . helpful-key))
 
-(use-package projectile
-  :pin melpa
-  :config
-  (projectile-mode)
-  (setq projectile-project-search-path '("~/projects/")
-        projectile-enable-caching nil)
+;; built-in project.el on the old projectile prefix and keys
+(use-package project
+  :ensure nil
   :demand t
-  :custom ((projectile-completion-system 'ivy))
-  :bind-keymap
-  ("C-c p" . projectile-command-map))
-
-(use-package counsel-projectile
-  :after projectile
   :config
-  (counsel-projectile-mode))
+  (setq project-switch-commands #'project-find-file)
+  (keymap-global-set "C-c p" project-prefix-map)
+  (keymap-set project-prefix-map "b" #'consult-project-buffer)
+  ;; "s" is project-shell by default; make it a search prefix like projectile
+  (keymap-set project-prefix-map "s" nil)
+  (keymap-set project-prefix-map "s r" #'consult-ripgrep)
+  (keymap-set project-prefix-map "s g" #'consult-grep)
+  ;; "x" is project-execute-extended-command by default; make it a run prefix like projectile
+  (keymap-set project-prefix-map "x" nil)
+  (keymap-set project-prefix-map "x s" #'project-shell)
+  (keymap-set project-prefix-map "x e" #'project-eshell))
+
+(defun lp/save-project-buffers ()
+  "Save every modified file buffer of the current project."
+  (when-let ((pr (project-current)))
+    (let ((root (expand-file-name (project-root pr))))
+      (save-some-buffers t (lambda ()
+                             (and buffer-file-name
+                                  (string-prefix-p root (expand-file-name buffer-file-name))))))))
 
 ;; built in on emacs 30, installed from melpa on emacs 29
 (use-package which-key
@@ -307,10 +281,11 @@
   :after magit)
 
 (use-package smartparens
-  :hook (go-mode . smartparens-mode)
+  :hook ((go-mode . smartparens-mode)
+         (go-ts-mode . smartparens-mode))
   :config
   (require 'smartparens-config)
-  (sp-local-pair 'go-mode "{" nil :post-handlers '(("||\n[i]" "RET"))))
+  (sp-local-pair '(go-mode go-ts-mode) "{" nil :post-handlers '(("||\n[i]" "RET"))))
 
 (use-package paredit
   :hook ((clojure-mode . paredit-mode)
@@ -324,7 +299,8 @@
 (use-package rainbow-delimiters
   :hook ((clojure-mode . rainbow-delimiters-mode)
          (go-mode . rainbow-delimiters-mode)
-         (python-mode . rainbow-delimiters-mode)
+         (go-ts-mode . rainbow-delimiters-mode)
+         (python-base-mode . rainbow-delimiters-mode)
          (emacs-lisp-mode . rainbow-delimiters-mode)
          (lisp-mode . rainbow-delimiters-mode)))
 
@@ -334,20 +310,27 @@
   :hook ((css-mode . rainbow-mode)
          (web-mode . rainbow-mode)))
 
-;; Review
-(use-package company
-  :bind (("C-c /" . company-complete))
-  :hook ((after-init . global-company-mode))
+;; in-buffer completion popup; same delay, prefix and size as the old company setup
+(use-package corfu
+  :bind (("C-c /" . completion-at-point))
+  :init
+  (setq corfu-auto t
+        corfu-auto-delay 0.1
+        corfu-auto-prefix 2
+        corfu-count 10
+        corfu-cycle t)
+  (global-corfu-mode 1))
+
+;; corfu draws its popup in a child frame, which terminals only get in Emacs 31;
+;; installed only for terminal Emacs or a daemon (it may serve terminal frames)
+(use-package corfu-terminal
+  :pin nongnu
+  :if (and (< emacs-major-version 31)
+           (or (daemonp) (not (display-graphic-p))))
+  :after corfu
   :config
-  (setq company-idle-delay 0.1
-        company-show-quick-access t
-        company-echo-delay 0
-        company-candidates-cache t
-        company-tooltip-limit 10
-        company-icon-size 20
-        company-minimum-prefix-length 2
-        company-tooltip-align-annotations t
-        company-tooltip-flip-when-above t))
+  ;; corfu-terminal-disable-on-gui (default t) keeps child frames in GUI frames
+  (corfu-terminal-mode 1))
 
 (use-package flyspell
   :ensure nil
@@ -361,7 +344,8 @@
 (use-package flycheck
   :hook ((after-init . global-flycheck-mode)))
 
-(use-package graphql-mode)
+(use-package graphql-mode
+  :defer t)
 
 (use-package clojure-mode
   :hook ((clojure-mode . (lambda () (setq-local fill-column 80))))
@@ -417,13 +401,60 @@
 ;; tree-sitter grammars; install once with M-x treesit-install-language-grammar
 (setq treesit-language-source-alist
       '((java "https://github.com/tree-sitter/tree-sitter-java")
-        (kotlin "https://github.com/fwcd/tree-sitter-kotlin")))
+        (kotlin "https://github.com/fwcd/tree-sitter-kotlin")
+        (go "https://github.com/tree-sitter/tree-sitter-go")
+        (gomod "https://github.com/camdencheek/tree-sitter-go-mod")
+        (python "https://github.com/tree-sitter/tree-sitter-python")
+        (yaml "https://github.com/tree-sitter-grammars/tree-sitter-yaml")
+        (json "https://github.com/tree-sitter/tree-sitter-json")
+        (dockerfile "https://github.com/camdencheek/tree-sitter-dockerfile")))
 
-(when (treesit-language-available-p 'java)
-  (add-to-list 'major-mode-remap-alist '(java-mode . java-ts-mode)))
+;; use the tree-sitter mode only where its grammar is installed; otherwise keep the classic mode
+(dolist (m '((java-mode java-ts-mode java)
+             (go-mode go-ts-mode go)
+             (go-dot-mod-mode go-mod-ts-mode gomod)
+             (python-mode python-ts-mode python)
+             (yaml-mode yaml-ts-mode yaml)
+             (json-mode json-ts-mode json)
+             (dockerfile-mode dockerfile-ts-mode dockerfile)))
+  (when (treesit-language-available-p (nth 2 m))
+    (add-to-list 'major-mode-remap-alist (cons (nth 0 m) (nth 1 m)))))
 
 (use-package kotlin-ts-mode
   :mode "\\.kts?\\'")
+
+;; shortcut: jdtls 1.57 (lsp-java's default download, Feb 2026) predates Java 27, so the
+;; reminder keys on that version; when a newer jdtls is installed, check its Java 27
+;; support and raise lp/jdtls-without-java27 if it still lacks it
+(defvar lp/jdtls-without-java27 "1.57"
+  "Newest jdtls version known to lack Java 27 support.")
+
+(defvar lp/jdtls-java27-reminded nil
+  "Non-nil once the Java 27 reminder was shown in this session.")
+
+(defun lp/jdtls-installed-version ()
+  "Version of the installed jdtls, read from its core plugin jar, or nil."
+  (let* ((dir (or (bound-and-true-p lsp-java-server-install-dir)
+                  (locate-user-emacs-file ".cache/lsp/eclipse.jdt.ls/")))
+         (jar (car (file-expand-wildcards
+                    (expand-file-name "plugins/org.eclipse.jdt.ls.core_*.jar" dir)))))
+    (when (and jar (string-match "core_\\([0-9]+\\.[0-9]+\\.[0-9]+\\)" jar))
+      (match-string 1 jar))))
+
+(defun lp/jdtls-java27-reminder ()
+  "Once per session, warn that the installed jdtls cannot handle Java 27."
+  (unless lp/jdtls-java27-reminded
+    (setq lp/jdtls-java27-reminded t)
+    (let ((v (lp/jdtls-installed-version)))
+      (when (and v (version<= v lp/jdtls-without-java27))
+        (display-warning
+         'jdtls
+         (format "jdtls %s does not support Java 27: the 'JavaSE-27' runtime is ignored and Java 27 projects may show false errors. Check https://github.com/eclipse-jdtls/eclipse.jdt.ls/releases, then update `lsp-java-jdt-download-url' and run M-x lsp-install-server RET jdtls."
+                 v)
+         :warning)))))
+
+(add-hook 'java-mode-hook #'lp/jdtls-java27-reminder)
+(add-hook 'java-ts-mode-hook #'lp/jdtls-java27-reminder)
 
 (use-package lsp-java
   :after lsp-mode
@@ -492,6 +523,7 @@
   (dap-dlv-go-delve-path (executable-find "dlv")))
 
 (use-package treemacs
+  :defer t
   :config
   (setq treemacs-persist-file (expand-file-name ".cache/treemacs-persist" user-emacs-directory)))
 
@@ -511,15 +543,22 @@
 
 (use-package lsp-mode
   :hook ((go-mode . lsp-deferred)
+         (go-ts-mode . lsp-deferred)
          (clojure-mode . lsp-deferred)
          (java-mode . lsp-deferred)
          (java-ts-mode . lsp-deferred)
          (kotlin-ts-mode . lsp-deferred)
-         (python-mode . lsp-deferred)
+         (python-base-mode . lsp-deferred)
+         (lsp-completion-mode . lp/lsp-mode-setup-completion)
          ;(lsp-mode . lsp-enable-which-key-intergration)
          )
   :commands (lsp lsp-deferred)
   :init
+  ;; completion goes through corfu (capf) with orderless matching
+  (defun lp/lsp-mode-setup-completion ()
+    (setf (alist-get 'styles (alist-get 'lsp-capf completion-category-defaults))
+          '(orderless)))
+  (setq lsp-completion-provider :none)
   (setq lsp-enable-indentation nil
         lsp-log-io nil
         lsp-enable-symbol-highlighting nil
@@ -542,7 +581,7 @@
         lsp-completion-no-cache t
         lsp-completion-use-last-result nil
         lsp-pylsp-plugins-flake8-enabled t)
-  (advice-add #'lsp-rename :after (lambda (&rest _) (projectile-save-project-buffers)))
+  (advice-add #'lsp-rename :after (lambda (&rest _) (lp/save-project-buffers)))
   (dolist (m '(clojure-mode
                clojurec-mode
                clojurescript-mode
@@ -568,10 +607,8 @@
         ("C-c l f I" . lsp-find-implementation)
         ("C-c l f u" . pop-tag-mark)))
 
-(use-package lsp-ivy
-  :after ivy
-;;  :ensure nil
-  :commands lsp-ivy-workspace-symbol)
+(use-package consult-lsp
+  :commands (consult-lsp-symbols consult-lsp-diagnostics))
 
 (use-package lsp-ui
   :after lsp-mode
@@ -583,10 +620,13 @@
         lsp-ui-peek-fontify 'always
         lsp-ui-sideline-show-code-actions nil))
 
+;; loaded on the first code or text buffer instead of at startup
 (use-package yasnippet
   :diminish yas-minor-mode
-  :init
-  (yas-global-mode 1))
+  :hook ((prog-mode . yas-minor-mode)
+         (text-mode . yas-minor-mode))
+  :config
+  (yas-reload-all))
 
 (use-package markdown-mode
   :mode ("\\.md\\'" . gfm-mode)
@@ -612,26 +652,32 @@
   (setq kubernetes-poll-frequency 3600
         kubernetes-redraw-frequency 3600))
 
+;; top level: with the yaml grammar installed, yaml-mode is never loaded
+(defun kubernetes-apply-current-file ()
+  "Apply the current kubernetes configuration file."
+  (interactive)
+  (shell-command (format "kubectl apply -f %s"
+                         (shell-quote-argument (buffer-file-name)))))
+
+(defun kubernetes-delete-current-file ()
+  "Delete the resources defined in current kubernetes configuration file."
+  (interactive)
+  (when (yes-or-no-p (format "kubectl delete -f %s? " (buffer-file-name)))
+    (shell-command (format "kubectl delete -f %s"
+                           (shell-quote-argument (buffer-file-name))))))
+
 (use-package yaml-mode
   :mode (("\\.yml\\'" . yaml-mode)
          ("\\.yaml\\'" . yaml-mode)
          ("/kubectl\\.conf\\'" . yaml-mode)
          ("\\.kube/config\\'" . yaml-mode))
-  :config
-  (defun kubernetes-apply-current-file ()
-    "Apply the current kubernetes configuration file."
-    (interactive)
-    (shell-command (format "kubectl apply -f %s"
-                           (shell-quote-argument (buffer-file-name)))))
-
-  (defun kubernetes-delete-current-file ()
-    "Delete the resources defined in current kubernetes configuration file."
-    (interactive)
-    (when (yes-or-no-p (format "kubectl delete -f %s? " (buffer-file-name)))
-      (shell-command (format "kubectl delete -f %s"
-                             (shell-quote-argument (buffer-file-name))))))
-
   :bind (:map yaml-mode-map
+              ("C-c C-k a" . kubernetes-apply-current-file)
+              ("C-c C-k d" . kubernetes-delete-current-file)))
+
+(use-package yaml-ts-mode
+  :ensure nil
+  :bind (:map yaml-ts-mode-map
               ("C-c C-k a" . kubernetes-apply-current-file)
               ("C-c C-k d" . kubernetes-delete-current-file)))
 
@@ -668,7 +714,12 @@
 (use-package dockerfile-mode
   :defer t)
 
-(use-package feature-mode)
+;; Magit-style UI for containers, images, networks and volumes
+(use-package docker
+  :bind (("C-c D" . docker)))
+
+(use-package feature-mode
+  :defer t)
 
 (use-package go-mode
   :mode "\\.go\\'"
@@ -679,25 +730,32 @@
     (setq-local tab-width 4)
     (setq-local standard-indent 4)
     (setq-local tab-stop-list (number-sequence 4 200 4))
+    ;; go-ts-mode indents 8 columns by default: keep one indent level = one tab
+    (setq-local go-ts-mode-indent-offset 4)
 
     ;; (electric-indent-local-mode 1)
     (setq-local electric-indent-chars (append electric-indent-chars '(?} ?\) ?: ?\;)))
     ;; buffer-local, so other modes do not format through lsp on save
     (add-hook 'before-save-hook #'lsp-format-buffer nil t)
     (add-hook 'before-save-hook #'lsp-organize-imports nil t))
-  :hook ((go-mode . personalized-go-mode-setup)))
+  :hook ((go-mode . personalized-go-mode-setup)
+         (go-ts-mode . personalized-go-mode-setup)))
 
 (use-package gotest
-  :after go-mode
-  :bind (:map go-mode-map
-              ("C-c C-t P" . go-test-current-project)
-              ("C-c C-t C-P" . go-test-current-project)
-              ("C-c C-t p" . go-test-current-package)
-              ("C-c C-t C-p" . go-test-current-package)
-              ("C-c C-t f" . go-test-current-file)
-              ("C-c C-t C-f" . go-test-current-file)
-              ("C-c C-t t" . go-test-current-test)
-              ("C-c C-t C-t" . go-test-current-test)))
+  :after (:any go-mode go-ts-mode)
+  :config
+  ;; same keys in go-mode and go-ts-mode, bound whenever each map gets defined
+  (defun lp/gotest-bind-keys (km)
+    (keymap-set km "C-c C-t P" #'go-test-current-project)
+    (keymap-set km "C-c C-t C-P" #'go-test-current-project)
+    (keymap-set km "C-c C-t p" #'go-test-current-package)
+    (keymap-set km "C-c C-t C-p" #'go-test-current-package)
+    (keymap-set km "C-c C-t f" #'go-test-current-file)
+    (keymap-set km "C-c C-t C-f" #'go-test-current-file)
+    (keymap-set km "C-c C-t t" #'go-test-current-test)
+    (keymap-set km "C-c C-t C-t" #'go-test-current-test))
+  (with-eval-after-load 'go-mode (lp/gotest-bind-keys go-mode-map))
+  (with-eval-after-load 'go-ts-mode (lp/gotest-bind-keys go-ts-mode-map)))
 ;; (use-package flycheck-golangci-lint
 ;;   :hook (go-mode . flycheck-golangci-lint-setup))
 
@@ -709,7 +767,7 @@
   :custom
   (python-indent-offset 4)
   :hook
-  (python-mode . (lambda ()
+  (python-base-mode . (lambda ()
                    (setq tab-width 4)
                    (setq python-indent-offset 4)
                    (setq fill-column 88))))
@@ -721,7 +779,7 @@
 
 (use-package django-mode
   :commands django-mode
-  :hook (python-mode . (lambda ()
+  :hook (python-base-mode . (lambda ()
                          ;; django-mode derives from python-mode and re-runs this hook
                          (when (and buffer-file-name
                                     (not (derived-mode-p 'django-mode))
@@ -736,17 +794,18 @@
          ("\\.jinja2\\'" . jinja2-mode)))
 
 (use-package ein
+  :defer t
   :config
   (setq ein:jupyter-default-server-command "jupyter"
         ein:output-area-inlined-images t))
 
 (use-package python-black
   :after python
-  :hook (python-mode . python-black-on-save-mode))
+  :hook (python-base-mode . python-black-on-save-mode))
 
 (use-package python-isort
   :after python
-  :hook ((python-mode . python-isort-on-save-mode)))
+  :hook ((python-base-mode . python-isort-on-save-mode)))
 
 (use-package make-mode
   :ensure nil
@@ -762,6 +821,12 @@
          ("C-c o c" . org-capture)
          ("C-c o b" . org-switchb))
   :config (setq org-log-done 'time))
+
+;; HTTP requests written as Org headings; C-c C-r in Org buffers
+(use-package verb
+  :after org
+  :config
+  (keymap-set org-mode-map "C-c C-r" verb-command-map))
 
 ;; default font and size
 (when (eq system-type 'gnu/linux)
