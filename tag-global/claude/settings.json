@@ -5,12 +5,30 @@
     "sessionUrl": false
   },
   "permissions": {
+    "allow": [
+      "Bash(rtk git status:*)",
+      "Bash(rtk git diff:*)",
+      "Bash(rtk git log:*)",
+      "Bash(rtk git show:*)",
+      "Bash(rtk git stash list:*)",
+      "Bash(rtk git ls-tree:*)",
+      "Bash(rtk git worktree list:*)",
+      "Bash(rtk git branch)",
+      "Bash(rtk git branch -a)"
+    ],
     "ask": [
       "Bash(*rm *)",
       "Bash(*mv *)",
       "Bash(*sudo *)",
       "Bash(*chmod *)",
-      "Bash(*chown *)"
+      "Bash(*chown *)",
+      "Bash(*brew *)",
+      "Bash(*npm *install*)",
+      "Bash(*npm i)",
+      "Bash(*npm i *)",
+      "Bash(*npm i\"*)",
+      "Bash(*npm ci*)",
+      "Bash(*npm add *)"
     ]
   },
   "model": "opus",
@@ -29,7 +47,17 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "",
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "rtk hook claude",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Read",
         "hooks": [
           {
             "type": "command",

@@ -313,13 +313,23 @@ curl -fsSL https://claude.ai/install.sh | bash
 
 ### Token savers
 ```bash
-brew install hypabolic/tap/hypa &&
+brew install rtk hypabolic/tap/hypa &&
 hypa init --global --agent claude --dry-run &&
 hypa doctor
-# settings.json/CLAUDE.md from the dotfiles already hold the hypa hook and block;
+# RTK handles Bash, hypa handles Read: see docs/rtk-hypa.md. Don't run `rtk init`.
+# settings.json/CLAUDE.md from the dotfiles already hold both hooks and the hypa block;
 # run `hypa init` without --dry-run only if the dry run shows the hook (settings.json)
 # missing. It always reports the CLAUDE.md block as "✓", and a real run duplicates
 # its <!-- hypa --> markers in the tracked CLAUDE.md (fix by hand, check git diff).
+```
+RTK reads its config from `~/Library`, which rcm can't link, so create it by hand:
+```bash
+mkdir -p ~/Library/Application\ Support/rtk &&
+cat > ~/Library/Application\ Support/rtk/config.toml <<'EOF'
+[hooks]
+# RTK loses failure details or the exit code on these. See ~/.dotfiles/docs/rtk-hypa.md
+exclude_commands = ["golangci-lint", "eslint", "npm run lint", "gradle", "gradlew"]
+EOF
 ```
 
 ### Plugins

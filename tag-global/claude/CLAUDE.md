@@ -1,8 +1,7 @@
 <!-- hypa -->
 ## Hypa — Command Compression
 
-Hypa is active as a PreToolUse hook.
-- **Bash**: Commands are rewritten for compressed, token-efficient output.
+Hypa is active as a PreToolUse hook on Read only. RTK handles Bash.
 - **Read**: Large code files are redirected through Hypa's smart reader (outline mode). Use `hypa read <file> --mode <mode>` for explicit control over read mode (full | outline | signatures | pruned | smart).
 - **Read (Markdown)**: Large `.md` files are compressed to a heading outline. Use `hypa md <file> --section "<heading>"` to read a specific section, or `hypa md <file> --toc` for the full structure.
 - **Compress**: Use `hypa compress` to compress text from stdin or `hypa compress --file <path>` for a file.
@@ -18,9 +17,12 @@ Run `hypa doctor` to verify setup.
   or `sed -n '<start>,<end>p' <file>` with the line numbers from the outline.
 - Don't use `hypa read --mode outline|signatures` on shell scripts or config files
   (no symbols). Use the Read tool.
-- Search: use `rg -n <pattern> <path>` through Bash instead of `hypa search`. hypa still
-  compresses its output.
-- Don't pipe commands into `hypa compress`; the hook already compresses Bash output.
+- Search: use `rg -n <pattern> <path>` through Bash instead of `hypa search`.
+- Don't pipe commands into `hypa compress`; RTK already condenses Bash output.
   Use `hypa compress --file <path>` only for large non-code files.
-- Run multi-line shell steps as separate Bash calls, or join them on one line with `;`.
-  hypa drops the newlines after an `&&` chain.
+
+## RTK — Bash output
+
+- A hook rewrites many Bash commands to `rtk <command>`, which condenses the output. Run commands normally.
+- When output is cut, it says how to get the rest (`rtk recall <hash>`). If a result is unusable, re-run it
+  as `rtk bypass <command>`.
