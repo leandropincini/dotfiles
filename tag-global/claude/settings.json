@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "hypa hook",
+            "command": "input=$(cat); printf '%s' \"$input\" | jq -e '.tool_input | has(\"offset\") or has(\"limit\")' >/dev/null || printf '%s' \"$input\" | hypa hook",
             "timeout": 5
           }
         ]

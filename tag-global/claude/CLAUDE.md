@@ -12,9 +12,7 @@ Run `hypa doctor` to verify setup.
 
 ## Hypa — local overrides
 
-- A Read outline that mentions the `hypa_read` MCP tool: that tool is not installed, and
-  Read with offset/limit returns the same outline. Use `hypa md <file> --section "<heading>"`
-  or `sed -n '<start>,<end>p' <file>` with the line numbers from the outline.
+- After a Read outline, use Read with offset/limit and the outline's line numbers.
 - Don't use `hypa read --mode outline|signatures` on shell scripts or config files
   (no symbols). Use the Read tool.
 - Search: use `rg -n <pattern> <path>` through Bash instead of `hypa search`.
