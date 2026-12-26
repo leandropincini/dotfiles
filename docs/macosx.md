@@ -347,14 +347,22 @@ claude plugin install egm@egm
 ```
 
 ### Config
-`~/.claude/settings.json`, `~/.claude/CLAUDE.md`, `~/.claude/statusline.sh` and `~/.hypa/config.json` come from
-`tag-global/` and are linked by `./install-macos.sh` (see the [Dotfiles](#dotfiles) section).
+`~/.claude/settings.json`, `~/.claude/CLAUDE.md`, `~/.claude/statusline.sh`, `~/.claude/update-skills.sh`
+and `~/.hypa/config.json` come from `tag-global/` and are linked by `./install-macos.sh` (see the [Dotfiles](#dotfiles) section).
 To track a new file: `mkrc -t global <file>`.
 
 ### Statusline (caveman + ponytail badges)
 Nothing to do. The tracked `settings.json` runs `bash ~/.claude/statusline.sh` (also tracked),
 which runs both badge scripts from the plugin cache. Restart `claude` once after installing
 the plugins to see `[CAVEMAN] [PONYTAIL]`.
+
+### Update plugins and skills
+```bash
+bua && claude-update-skills
+```
+`claude-update-skills` is an alias for `~/.claude/update-skills.sh`. It updates the user-scope plugins
+and the `hypa`, `hypa-runtime` and `herdr` skills. Run `bua` first: those skills come from the
+brew-installed binaries. Restart `claude` afterwards.
 
 ### Verify
 ```bash

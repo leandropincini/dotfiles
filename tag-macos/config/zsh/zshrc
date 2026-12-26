@@ -105,6 +105,7 @@ alias lsd='ls -lh | grep "^d"'
 alias cleanup="find . -type f -name '*DS_Store' -ls -delete"
 alias g="git"
 alias bua="brew update && brew upgrade && brew cleanup"
+alias claude-update-skills="~/.claude/update-skills.sh"
 alias d="docker"
 alias docker-cleanup="docker-compose down && docker container ls -aq | xargs docker container rm -f && docker volume ls -q | xargs docker volume rm -f"
 alias docker-clean-restart="docker-cleanup && docker-compose up -d"
