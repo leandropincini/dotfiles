@@ -18,6 +18,7 @@ rcup -t macos \
      -x .editorconfig \
      -x ./.claude/settings.json \
      -x ./CLAUDE.md \
+     -x ./AGENTS.md \
      -B tinydancer -q
 
 if [ -f ~/.config/zsh/.zshrc ]; then

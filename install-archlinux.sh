@@ -18,6 +18,7 @@ rcup -t archlinux \
      -x .editorconfig \
      -x ./.claude/settings.json \
      -x ./CLAUDE.md \
+     -x ./AGENTS.md \
      -B valholl -q
 
 if [ -f ~/.config/zsh/.zshrc ]; then
