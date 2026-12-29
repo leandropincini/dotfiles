@@ -17,8 +17,25 @@
       "Bash(rtk git branch -a)"
     ],
     "ask": [
-      "Bash(*rm *)",
-      "Bash(*mv *)",
+      "Bash(rm *)",
+      "Bash(*/rm *)",
+      "Bash(rtk rm *)",
+      "Bash(rtk bypass rm *)",
+      "Bash(xargs * rm *)",
+      "Bash(find * -exec rm *)",
+      "Bash(sh -c *rm *)",
+      "Bash(bash -c *rm *)",
+      "Bash(zsh -c *rm *)",
+      "Bash(git rm *)",
+      "Bash(mv *)",
+      "Bash(*/mv *)",
+      "Bash(rtk mv *)",
+      "Bash(rtk bypass mv *)",
+      "Bash(xargs * mv *)",
+      "Bash(find * -exec mv *)",
+      "Bash(sh -c *mv *)",
+      "Bash(bash -c *mv *)",
+      "Bash(zsh -c *mv *)",
       "Bash(*sudo *)",
       "Bash(*chmod *)",
       "Bash(*chown *)",
@@ -96,7 +113,8 @@
     "mattpocock-skills@mattpocock": true,
     "gopls-lsp@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": true,
-    "rust-analyzer-lsp@claude-plugins-official": true
+    "rust-analyzer-lsp@claude-plugins-official": true,
+    "engineering-workflow@engineering-toolkit": true
   },
   "extraKnownMarketplaces": {
     "caveman": {
@@ -122,10 +140,20 @@
         "source": "github",
         "repo": "mattpocock/skills"
       }
+    },
+    "engineering-toolkit": {
+      "source": {
+        "source": "github",
+        "repo": "leandropincini/engineering-toolkit"
+      }
     }
   },
   "modelSettings": {
     "claude-opus-5-5": {
+      "effortLevel": "medium",
+      "autoCompactWindow": 400000
+    },
+    "claude-opus-5-6": {
       "effortLevel": "medium",
       "autoCompactWindow": 400000
     }
